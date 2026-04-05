@@ -37,13 +37,16 @@ def extract_field_by_keyword(text: str, field: str, keyword_definitions: list[tu
             start = lower_text.find(lower_keyword) + len(lower_keyword)
             value = text[start:].strip()
             if value:
+                # Entferne Satzzeichen am Anfang (Doppelpunkt, Komma, Semikolon, etc.)
+                value = value.lstrip(':;,. ')
+                # Nimm nur die erste Zeile und entferne weitere Satzzeichen
                 value = value.splitlines()[0].strip()
                 value = value.split(",")[0].split(";")[0].split(".")[0].strip()
                 return value
     return None
 
 
-def parse_email(path: Path, keyword_definitions: list[tuple[str, str, str, str]]) -> dict[str, str]:
+def parse_email(path: Path, keyword_definitions: list[tuple[str, str, str, str]]) -> dict:
     with path.open("rb") as fp:
         message = BytesParser(policy=policy.default).parse(fp)
 
@@ -65,25 +68,35 @@ def parse_email(path: Path, keyword_definitions: list[tuple[str, str, str, str]]
         extract_email(body)
         or extract_email(sender)
         or extract_email(subject)
-        or extract_field_by_keyword(body, "email", keyword_definitions)
-    )
-    name = (
-        extract_field_by_keyword(body, "name", keyword_definitions)
-        or extract_name(body)
-        or extract_name(subject)
+        or extract_field_by_keyword(body, "Emailadresse", keyword_definitions)
         or ""
     )
-    channel = (
-        extract_field_by_keyword(body, "channel", keyword_definitions)
+    vorname = extract_field_by_keyword(body, "Vorname", keyword_definitions) or ""
+    name = extract_field_by_keyword(body, "Name", keyword_definitions) or ""
+    anschrift = extract_field_by_keyword(body, "Anschrift", keyword_definitions) or ""
+    plz = extract_field_by_keyword(body, "PLZ", keyword_definitions) or ""
+    ort = extract_field_by_keyword(body, "Ort", keyword_definitions) or ""
+    telefonnummer = extract_field_by_keyword(body, "Telefonnummer", keyword_definitions) or ""
+    mobilnummer = extract_field_by_keyword(body, "Mobilnummer", keyword_definitions) or ""
+    versicherungsfrage = extract_field_by_keyword(body, "Versicherungsfrage", keyword_definitions) or ""
+    eingangskanal = (
+        extract_field_by_keyword(body, "Eingangskanal", keyword_definitions)
         or extract_channel(body)
         or "Unbekannt"
     )
 
     return {
-        "subject": subject,
-        "sender": sender,
-        "body": body,
+        "betreff": subject,
+        "absender": sender,
+        "emailtext": body,
         "email": email,
+        "vorname": vorname,
         "name": name,
-        "channel": channel,
+        "anschrift": anschrift,
+        "plz": plz,
+        "ort": ort,
+        "telefonnummer": telefonnummer,
+        "mobilnummer": mobilnummer,
+        "versicherungsfrage": versicherungsfrage,
+        "eingangskanal": eingangskanal,
     }

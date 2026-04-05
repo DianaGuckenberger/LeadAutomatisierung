@@ -2,98 +2,124 @@ from __future__ import annotations
 
 from pathlib import Path
 import shutil
+from datetime import datetime
 
-from .access_db import get_access_connection, ensure_access_table
+from .database import get_connection, table_exists, ensure_table
 from .config import get_folder
 from .parser import parse_email
 
-DEFAULT_KEYWORDS = [
-    ("channel", "Instagram", "contains", "Instagram"),
-    ("channel", "LinkedIn", "contains", "LinkedIn"),
-    ("channel", "Facebook", "contains", "Facebook"),
-    ("channel", "X", "contains", "X"),
-    ("channel", "Whatsapp", "contains", "Whatsapp"),
-    ("channel", "E-Mail", "contains", "E-Mail"),
-    ("name", "Name:", "after_keyword", ""),
-    ("name", "Vorname:", "after_keyword", ""),
-    ("name", "Nachname:", "after_keyword", ""),
-    ("email", "E-Mail:", "after_keyword", ""),
-    ("email", "Email:", "after_keyword", ""),
-]
-
 
 def ensure_keyword_database(path: Path) -> None:
-    connection = get_access_connection(path)
-    create_sql = """
-        CREATE TABLE extraction_keywords (
-            id AUTOINCREMENT PRIMARY KEY,
-            field TEXT(255),
-            keyword TEXT(255),
-            extract_type TEXT(255),
-            normalize TEXT(255)
-        )
-        """
-    ensure_access_table(connection, "extraction_keywords", create_sql)
-    cursor = connection.cursor()
-    cursor.execute("SELECT COUNT(*) FROM extraction_keywords")
-    if cursor.fetchone()[0] == 0:
-        cursor.executemany(
-            "INSERT INTO extraction_keywords (field, keyword, extract_type, normalize) VALUES (?, ?, ?, ?)",
-            DEFAULT_KEYWORDS,
-        )
-    connection.close()
+    """Erstelle nur die Tabelle, verwende die vom Benutzer in der DB eingetragenen Keywords."""
+    connection = get_connection(path)
+    try:
+        if not table_exists(connection, "extraction_keywords"):
+            create_sql = """
+                CREATE TABLE extraction_keywords (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    field TEXT,
+                    keyword TEXT,
+                    extract_type TEXT,
+                    normalize TEXT
+                )
+                """
+            ensure_table(connection, "extraction_keywords", create_sql)
+    finally:
+        connection.close()
 
 
 def load_keyword_definitions(path: Path) -> list[tuple[str, str, str, str]]:
-    connection = get_access_connection(path)
-    cursor = connection.cursor()
-    cursor.execute("SELECT field, keyword, extract_type, normalize FROM extraction_keywords")
-    definitions = cursor.fetchall()
-    connection.close()
-    return definitions
+    connection = get_connection(path)
+    cursor = None
+    try:
+        cursor = connection.cursor()
+        cursor.execute("SELECT field, keyword, extract_type, normalize FROM extraction_keywords")
+        definitions = cursor.fetchall()
+        return definitions
+    finally:
+        if cursor:
+            cursor.close()
+        connection.close()
 
 
 def ensure_database(path: Path) -> None:
-    connection = get_access_connection(path)
-    create_sql = """
-        CREATE TABLE leads (
-            id AUTOINCREMENT PRIMARY KEY,
-            name TEXT(255),
-            email TEXT(255),
-            channel TEXT(255),
-            subject TEXT(255),
-            sender TEXT(255),
-            body MEMO,
-            raw_filename TEXT(255)
-        )
-        """
-    ensure_access_table(connection, "leads", create_sql)
-    connection.close()
+    connection = get_connection(path)
+    try:
+        if not table_exists(connection, "LeadDatensatz"):
+            create_sql = """
+                CREATE TABLE LeadDatensatz (
+                    id AUTOINCREMENT PRIMARY KEY,
+                    Name TEXT,
+                    Vorname TEXT,
+                    Anschrift TEXT,
+                    PLZ TEXT,
+                    Ort TEXT,
+                    Telefonnummer TEXT,
+                    Mobilnummer TEXT,
+                    Emailadresse TEXT,
+                    Versicherungsfrage TEXT,
+                    Eingangsdatum DATETIME,
+                    Bearbeiter TEXT,
+                    Kommentar TEXT,
+                    Anlagen LONGBINARY
+                )
+                """
+            ensure_table(connection, "LeadDatensatz", create_sql)
+    finally:
+        connection.close()
 
 
-def save_lead(path: Path, lead: dict[str, str]) -> None:
-    connection = get_access_connection(path)
+def save_lead(path: Path, lead: dict) -> None:
+    connection = get_connection(path)
     cursor = connection.cursor()
-    cursor.execute(
-        "INSERT INTO leads (name, email, channel, subject, sender, body, raw_filename) VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (
-            lead["name"],
-            lead["email"],
-            lead["channel"],
-            lead["subject"],
-            lead["sender"],
-            lead["body"],
-            lead.get("raw_filename", ""),
-        ),
-    )
-    connection.close()
+
+    try:
+        # INSERT with all fields
+        cursor.execute(
+            """INSERT INTO LeadDatensatz
+            ([Name], [Vorname], [Anschrift], [PLZ], [Ort], [Telefonnummer], [Mobilnummer], [Emailadresse], [Versicherungsfrage], [Eingangsdatum])
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (
+                lead.get("name", ""),
+                lead.get("vorname", ""),
+                lead.get("anschrift", ""),
+                lead.get("plz", ""),
+                lead.get("ort", ""),
+                lead.get("telefonnummer", ""),
+                lead.get("mobilnummer", ""),
+                lead.get("email", ""),
+                lead.get("versicherungsfrage", ""),
+                datetime.now(),
+            ),
+        )
+        connection.commit()
+    except Exception as e:
+        print(f"Fehler beim Einfügen: {e}")
+        # Fallback: Try with minimal fields
+        try:
+            cursor.execute(
+                """INSERT INTO LeadDatensatz ([Name], [Vorname], [Emailadresse], [Eingangsdatum])
+                VALUES (?, ?, ?, ?)""",
+                (
+                    lead.get("name", ""),
+                    lead.get("vorname", ""),
+                    lead.get("email", ""),
+                    datetime.now(),
+                ),
+            )
+            connection.commit()
+        except Exception as e2:
+            print(f"Fallback-Fehler: {e2}")
+    finally:
+        cursor.close()
+        connection.close()
 
 
 def process_folder() -> None:
     input_folder = get_folder(Path("config.ini"), "folders", "input_folder", r"C:\Cloud\Leads\Eingang")
     archive_folder = get_folder(Path("config.ini"), "folders", "archive_folder", r"C:\Cloud\Leads\Bearbeitet")
-    lead_db_path = get_folder(Path("config.ini"), "folders", "lead_database_file", "leads.accdb")
-    keyword_db_path = get_folder(Path("config.ini"), "folders", "keyword_database_file", "keywords.accdb")
+    lead_db_path = get_folder(Path("config.ini"), "folders", "lead_database_file", "leads.db")
+    keyword_db_path = get_folder(Path("config.ini"), "folders", "keyword_database_file", "keywords.db")
 
     input_folder.mkdir(parents=True, exist_ok=True)
     archive_folder.mkdir(parents=True, exist_ok=True)
@@ -102,12 +128,21 @@ def process_folder() -> None:
     ensure_keyword_database(keyword_db_path)
     keyword_definitions = load_keyword_definitions(keyword_db_path)
 
+    print(f"\nGeladene Keywords: {len(keyword_definitions)} Definitionen")
+    for field, keyword, extract_type, normalize in keyword_definitions:
+        print(f"  - Feld: {field:20} | Keyword: {keyword:30} | Typ: {extract_type:20} | Norm: {normalize}")
+    print()
+
     files_processed = 0
     for file_path in input_folder.iterdir():
         if file_path.is_file() and file_path.suffix.lower() == ".eml":
             print(f"Verarbeite: {file_path.name}")
             lead = parse_email(file_path, keyword_definitions)
-            lead["raw_filename"] = file_path.name
+            lead["dateiname"] = file_path.name
+
+            with open(file_path, "rb") as f:
+                lead["attachment"] = f.read()
+
             save_lead(lead_db_path, lead)
             shutil.move(str(file_path), archive_folder / file_path.name)
             files_processed += 1
