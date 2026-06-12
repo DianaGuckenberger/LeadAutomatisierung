@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Veitshöchheimer Kiez-Tandem</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ═══════════════════════════════════════════
+       SCREEN 1 — Startseite
+  ════════════════════════════════════════════ -->
+  <main id="screen-start" class="screen active" aria-labelledby="app-title">
+    <header class="app-header">
+      <img src="logo.svg" alt="" class="logo" aria-hidden="true" />
+      <h1 id="app-title">Veitshöchheimer<br>Kiez-Tandem</h1>
+      <p class="subtitle">Nachbarn helfen Nachbarn</p>
+    </header>
+
+    <section class="button-group" aria-label="Was möchten Sie tun?">
+      <button
+        class="btn-main btn-help"
+        onclick="showForm('help')"
+        aria-describedby="desc-help"
+      >
+        🙋 Ich brauche Hilfe
+      </button>
+      <p id="desc-help" class="btn-desc">Sie suchen jemanden, der Ihnen hilft</p>
+
+      <button
+        class="btn-main btn-offer"
+        onclick="showForm('offer')"
+        aria-describedby="desc-offer"
+      >
+        🤝 Ich möchte helfen
+      </button>
+      <p id="desc-offer" class="btn-desc">Sie bieten anderen Ihre Hilfe an</p>
+    </section>
+
+    <button class="btn-secondary" onclick="showScreen('screen-list')">
+      📋 Alle Einträge ansehen
+    </button>
+  </main>
+
+
+  <!-- ═══════════════════════════════════════════
+       SCREEN 2 — Formular
+  ════════════════════════════════════════════ -->
+  <main id="screen-form" class="screen" aria-labelledby="form-title" hidden>
+    <button class="btn-back" onclick="showScreen('screen-start')" aria-label="Zurück zur Startseite">
+      ← Zurück
+    </button>
+
+    <h2 id="form-title" class="form-title"></h2>
+
+    <form id="entry-form" novalidate onsubmit="submitForm(event)">
+
+      <div class="field">
+        <label for="input-name">Ihr Name</label>
+        <input
+          id="input-name"
+          type="text"
+          name="name"
+          autocomplete="given-name"
+          placeholder="z.&thinsp;B. Maria Müller"
+          required
+          aria-required="true"
+        />
+        <span class="field-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="field">
+        <label for="input-ortsteil">Ihr Ortsteil</label>
+        <select id="input-ortsteil" name="ortsteil" required aria-required="true">
+          <option value="" disabled selected>– Bitte wählen –</option>
+          <option value="Altort">Altort</option>
+          <option value="Gartensiedlung">Gartensiedlung</option>
+          <option value="Neue Siedlung">Neue Siedlung</option>
+          <option value="Am Berg">Am Berg</option>
+          <option value="Mittlerer Weg">Mittlerer Weg</option>
+          <option value="Grünanlage">Grünanlage</option>
+          <option value="Sonstiges">Sonstiges</option>
+        </select>
+        <span class="field-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="field">
+        <label for="input-aufgabe">
+          <span id="aufgabe-label-text"></span>
+        </label>
+        <textarea
+          id="input-aufgabe"
+          name="aufgabe"
+          rows="4"
+          placeholder="Beschreiben Sie, wobei Sie helfen möchten oder Hilfe benötigen …"
+          required
+          aria-required="true"
+        ></textarea>
+        <span class="field-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <div class="field">
+        <label for="input-kontakt">Kontakt (Telefon oder E-Mail)</label>
+        <input
+          id="input-kontakt"
+          type="text"
+          name="kontakt"
+          autocomplete="tel"
+          placeholder="z.&thinsp;B. 09931 12345"
+          required
+          aria-required="true"
+        />
+        <span class="field-error" role="alert" aria-live="polite"></span>
+      </div>
+
+      <button type="submit" class="btn-submit">Eintrag speichern ✓</button>
+    </form>
+  </main>
+
+
+  <!-- ═══════════════════════════════════════════
+       SCREEN 3 — Bestätigung
+  ════════════════════════════════════════════ -->
+  <main id="screen-confirm" class="screen" hidden aria-labelledby="confirm-title">
+    <div class="confirm-box" role="status" aria-live="polite">
+      <div class="confirm-icon" aria-hidden="true">✅</div>
+      <h2 id="confirm-title">Vielen Dank!</h2>
+      <p id="confirm-text" class="confirm-text"></p>
+    </div>
+    <div class="confirm-actions">
+      <button class="btn-secondary" onclick="showScreen('screen-list')">
+        📋 Alle Einträge ansehen
+      </button>
+      <button class="btn-secondary" onclick="showScreen('screen-start')">
+        🏠 Zur Startseite
+      </button>
+    </div>
+  </main>
+
+
+  <!-- ═══════════════════════════════════════════
+       SCREEN 4 — Eintrags-Liste
+  ════════════════════════════════════════════ -->
+  <main id="screen-list" class="screen" hidden aria-labelledby="list-title">
+    <button class="btn-back" onclick="showScreen('screen-start')" aria-label="Zurück zur Startseite">
+      ← Zurück
+    </button>
+    <h2 id="list-title">Alle Einträge</h2>
+
+    <div class="filter-bar" role="group" aria-label="Einträge filtern">
+      <button class="filter-btn active" onclick="filterList('all', this)">Alle</button>
+      <button class="filter-btn" onclick="filterList('help', this)">🙋 Hilfe gesucht</button>
+      <button class="filter-btn" onclick="filterList('offer', this)">🤝 Hilfe angeboten</button>
+    </div>
+
+    <div id="list-container" aria-live="polite" aria-label="Einträge">
+      <!-- dynamisch befüllt -->
+    </div>
+
+    <p id="list-empty" class="list-empty" hidden>
+      Noch keine Einträge vorhanden.
+    </p>
+  </main>
+
+
+  <script src="app.js"></script>
+</body>
+</html>

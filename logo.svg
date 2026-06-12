@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 72 72" role="img" aria-label="Kiez-Tandem Logo">
+  <!-- Hintergrundkreis -->
+  <circle cx="36" cy="36" r="34" fill="#f0f9f2" stroke="#1f6b2e" stroke-width="2.5"/>
+
+  <!-- Linke Person (Hilfe suchend, orange) -->
+  <circle cx="24" cy="22" r="7" fill="#c84b00"/>
+  <path d="M12 46c0-7 5.4-12 12-12s12 5 12 12" fill="#c84b00"/>
+
+  <!-- Rechte Person (Hilfe anbietend, grün) -->
+  <circle cx="48" cy="22" r="7" fill="#1f6b2e"/>
+  <path d="M36 46c0-7 5.4-12 12-12s12 5 12 12" fill="#1f6b2e"/>
+
+  <!-- Verbindungsherz in der Mitte -->
+  <path d="M36 38 c-1-2-4-4-4-7 a4 4 0 0 1 8 0 c0 3-3 5-4 7z"
+        fill="#ffffff" stroke="#888" stroke-width="0.5"/>
+</svg>
